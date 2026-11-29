@@ -46,8 +46,8 @@ pause
 
 # --- Fase 4 · Credenciales — /etc/shadow (T1003) ★ ----------
 step 4 "Acceso a /etc/shadow (DISPARA EL SOAR) — T1003.008  [Tetragon/Falco]"
-# Si la TracingPolicy de Tetragon está activa, este proceso
-# debería ser terminado con SIGKILL a nivel de kernel.
+# Tetragon lo registra (la política viene en modo alerta); si la
+# pasas a Sigkill, el proceso muere a nivel de kernel.
 run "cat /etc/shadow" || true
 pause
 

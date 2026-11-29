@@ -1,7 +1,12 @@
 # ============================================================
 #  TracingPolicy de Tetragon (eBPF) — bloqueo-acceso-shadow
-#  Mata con SIGKILL cualquier proceso que abra /etc/shadow,
-#  SALVO los binarios del sistema que lo leen por diseño.
+#  Registra cualquier proceso que abra /etc/shadow, SALVO los
+#  binarios del sistema que lo leen por diseño. Viene en modo
+#  ALERTA (action: Post): el SIGKILL se activa a mano, después
+#  de unas semanas mirando qué más lo lee en tus equipos.
+#  Un bloqueo de kernel sin ese periodo mata cosas legítimas:
+#  el FIM del agente de Wazuh calcula el hash de /etc/shadow
+#  (vigila /etc por defecto), y dpkg lo toca al actualizar.
 #  Capa de detección/respuesta a nivel de KERNEL del SOC.
 #
 #  Sin la lista de excepciones, la política mataba también a
@@ -64,9 +69,13 @@ spec:
                 - "/usr/sbin/vipw"
                 - "/usr/sbin/cron"
                 - "/usr/sbin/crond"
-          # Acción de respuesta: terminar el proceso infractor.
-          # Cambia a "Override" con argError -1 si solo quieres
-          # denegar el acceso sin matar el proceso, o a "Post"
-          # para probar la política sin bloquear nada.
+                - "/usr/sbin/pwconv"                # el paquete shadow al actualizarse
+                - "/usr/sbin/grpconv"
+                - "/var/ossec/bin/wazuh-syscheckd"  # FIM del agente de Wazuh
+          # Modo alerta: Tetragon registra el acceso y Wazuh lo
+          # convierte en alerta (regla 110021). Para bloquear, cambia
+          # Post por Sigkill (matar el proceso) o por Override con
+          # argError -1 (denegar el acceso sin matarlo), y solo
+          # cuando lo registrado sean ataques y no programas tuyos.
           matchActions:
-            - action: Sigkill
+            - action: Post

@@ -56,7 +56,12 @@
     <field name="output_fields.proc.name">^bash$|^sh$|^zsh$</field>
     <!-- Falco pone proc.tty=0 cuando no hay terminal -->
     <field name="output_fields.proc.tty" negate="yes">^0$</field>
-    <description>SOC/Falco: shell interactiva detectada</description>
+    <!-- Una sesion SSH o de consola normal tiene de padre a sshd, login,
+         su, sudo o un multiplexor: eso es un administrador trabajando, no
+         una alerta. Lo que interesa es la shell que nace de otra cosa
+         (un servicio web, un interprete, un proceso explotado). -->
+    <field name="output_fields.proc.pname" type="pcre2" negate="yes">^(sshd|sshd-session|login|su|sudo|tmux.*|screen)$</field>
+    <description>SOC/Falco: shell interactiva que no nace de un inicio de sesion</description>
     <mitre>
       <id>T1059.004</id>
     </mitre>
@@ -77,7 +82,7 @@
   <rule id="110021" level="12">
     <if_sid>110001</if_sid>
     <field name="process_kprobe.policy_name">^bloqueo-acceso-shadow$</field>
-    <description>SOC/Tetragon: proceso $(process_kprobe.process.binary) terminado al abrir /etc/shadow</description>
+    <description>SOC/Tetragon: $(process_kprobe.process.binary) ha abierto /etc/shadow</description>
     <mitre>
       <id>T1003.008</id>
     </mitre>
@@ -88,7 +93,10 @@
   <rule id="110030" level="10">
     <if_sid>110000</if_sid>
     <field name="output_fields.proc.name">^wget$|^curl$</field>
-    <description>SOC/Falco: descarga de fichero remoto (posible payload)</description>
+    <!-- Solo si el fichero acaba en un directorio en el que escribe
+         cualquiera: un curl o un wget cualquiera es trabajo normal. -->
+    <field name="output_fields.proc.cmdline" type="pcre2">(?:-O|-o|--output(?:-document)?)[ =]?(?:/tmp/|/var/tmp/|/dev/shm/)</field>
+    <description>SOC/Falco: descarga a un directorio temporal (posible payload)</description>
     <mitre>
       <id>T1105</id>
     </mitre>
