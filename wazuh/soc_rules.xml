@@ -56,7 +56,36 @@
     <field name="output_fields.proc.name">^bash$|^sh$|^zsh$</field>
     <!-- Falco pone proc.tty=0 cuando no hay terminal -->
     <field name="output_fields.proc.tty" negate="yes">^0$</field>
-    <description>SOC/Falco: shell interactiva detectada</description>
+    <!-- Una sesion SSH o de consola normal tiene de padre a sshd, login,
+         su, sudo o un multiplexor: eso es un administrador trabajando, no
+         una alerta. Lo que interesa es la shell que nace de otra cosa
+         (un servicio web, un interprete, un proceso explotado). -->
+    <field name="output_fields.proc.pname" type="pcre2" negate="yes">^(sshd|sshd-session|login|su|sudo|tmux.*|screen)$</field>
+    <description>SOC/Falco: shell interactiva que no nace de un inicio de sesion</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+    <group>falco,execution,</group>
+  </rule>
+
+  <!-- La exclusion de 110010 va por el NOMBRE del padre, y un nombre no
+       prueba que haya un inicio de sesion: un servicio web que lanza
+       "sudo bash" deja de padre a sudo (la regla "Run shell untrusted" de
+       Falco no excluye ni sudo ni su), y un binario copiado como /tmp/sshd
+       se llama sshd. Lo que si lo prueba es el loginuid (auid): lo fija
+       pam_loginuid al entrar por SSH o por consola, pasa intacto a su, sudo,
+       tmux y screen, y un proceso sin privilegios no lo puede cambiar. Un
+       servicio no ha iniciado sesion nunca: sus shells llevan loginuid -1.
+       Las reglas de Falco por defecto lo sacan en user.loginuid. Si un
+       equipo no tiene pam_loginuid, sus sesiones SSH tambien saldrian con -1
+       y esta regla saltaria con ellas: ahi, anade pam_loginuid. -->
+  <rule id="110011" level="10">
+    <if_sid>110000</if_sid>
+    <field name="output_fields.proc.name">^bash$|^sh$|^zsh$</field>
+    <field name="output_fields.proc.tty" negate="yes">^0$</field>
+    <field name="output_fields.proc.pname" type="pcre2">^(sshd|sshd-session|login|su|sudo|tmux.*|screen)$</field>
+    <field name="output_fields.user.loginuid">^-1$|^4294967295$</field>
+    <description>SOC/Falco: shell interactiva bajo $(output_fields.proc.pname) sin inicio de sesion (loginuid sin fijar)</description>
     <mitre>
       <id>T1059.004</id>
     </mitre>
@@ -77,18 +106,47 @@
   <rule id="110021" level="12">
     <if_sid>110001</if_sid>
     <field name="process_kprobe.policy_name">^bloqueo-acceso-shadow$</field>
-    <description>SOC/Tetragon: proceso $(process_kprobe.process.binary) terminado al abrir /etc/shadow</description>
+    <description>SOC/Tetragon: $(process_kprobe.process.binary) ha abierto /etc/shadow</description>
     <mitre>
       <id>T1003.008</id>
     </mitre>
     <group>tetragon,credential_access,</group>
   </rule>
 
-  <!-- Fase 5 · Descarga de payload con wget/curl (T1105) -->
+  <!-- Fase 5 · Descarga de payload con wget/curl (T1105)
+       De donde salen los eventos: de la regla de Falco "Launch Ingress
+       Remote File Copy Tools in Container", que esta en el ruleset
+       incubating y solo mira contenedores. El ruleset por defecto (el que
+       arranca compose/telemetry-stack.yml) no trae ninguna regla de curl ni
+       de wget: sin esa regla, o una local equivalente, 110030 y 110031 no
+       reciben nada.
+
+       110030 va antes que 110031: de dos hermanas que casan con el mismo
+       evento, Wazuh se queda con la primera. -->
   <rule id="110030" level="10">
     <if_sid>110000</if_sid>
     <field name="output_fields.proc.name">^wget$|^curl$</field>
-    <description>SOC/Falco: descarga de fichero remoto (posible payload)</description>
+    <!-- El fichero acaba en un directorio en el que escribe cualquiera.
+         Cubre los flags juntos (-sSLo, -qO), pegados (-o/tmp/x), entre
+         comillas, el -P de wget y las opciones largas (- -output,
+         - -output-dir, - -output-document, - -directory-prefix). -->
+    <field name="output_fields.proc.cmdline" type="pcre2">(?:^|\s)(?:-[A-Za-z]*[oOP]|--(?:output|output-document|output-dir|directory-prefix))\s*=?\s*['"]?(?:/tmp|/var/tmp|/dev/shm)(?:[/'"\s]|$)</field>
+    <description>SOC/Falco: descarga a un directorio temporal (posible payload)</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+    <group>falco,command_and_control,</group>
+  </rule>
+
+  <!-- El resto de curl y wget. "curl ... | sh", "wget -qO- ... | sh" o
+       "cd /tmp && wget ..." no se distinguen del trabajo normal en la orden
+       de curl o wget (la tuberia y el cd los resuelve la shell), asi que no
+       pueden subir de nivel aqui. Nivel 3, como la base, pero con nombre y
+       tecnica: quedan en las alertas para buscarlas y correlacionarlas. -->
+  <rule id="110031" level="3">
+    <if_sid>110000</if_sid>
+    <field name="output_fields.proc.name">^wget$|^curl$</field>
+    <description>SOC/Falco: $(output_fields.proc.name) lanzado (descarga sin destino temporal)</description>
     <mitre>
       <id>T1105</id>
     </mitre>

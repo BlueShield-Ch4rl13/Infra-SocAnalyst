@@ -144,7 +144,7 @@ El tráfico de seguridad **nunca** atraviesa la DMZ ni la red del atacante: la t
 
 | Capa | Sensor | Qué hace |
 |---|---|---|
-| **Kernel** | Tetragon (eBPF) | Monitorización de kernel con **bloqueo activo**. TracingPolicy `bloqueo-acceso-shadow` mata con **SIGKILL** cualquier proceso que lea `/etc/shadow`. |
+| **Kernel** | Tetragon (eBPF) | Monitorización de kernel con bloqueo preparado. La TracingPolicy `bloqueo-acceso-shadow` registra cualquier proceso que lea `/etc/shadow` y viene en **modo alerta**: el **SIGKILL** se activa cuando la lista de excepciones esté afinada con lo visto en tus equipos. |
 | **Sistema** | Falco / PatchGuard | Detección por syscalls (shells, procesos sospechosos, cron). Logs en `/var/log/patchguard/falco.log`. |
 | **Red** | Suricata (NIDS) | Análisis de tráfico por firmas (escaneos, exploits, descargas). |
 
@@ -269,7 +269,7 @@ Los puertos se publican en `SOC_BIND` (`compose/.env`), que debe ser la IP del h
 
 **Tetragon**
 - Verificar la carga de la TracingPolicy: `tetra tracingpolicy list`. Si aparece vacía: `tetra tracingpolicy add`, o montar la carpeta de políticas como `/etc/tetragon/tetragon.tp.d` en el compose.
-- `bloqueo-acceso-shadow` excluye los binarios que leen `/etc/shadow` legítimamente (sshd, sudo, su, login, passwd...). Sin esa lista, la política dejaba fuera al propio administrador. Probarla primero con `action: Post`.
+- `bloqueo-acceso-shadow` excluye los binarios que leen `/etc/shadow` legítimamente (sshd, sudo, su, login, passwd...). Sin esa lista, la política dejaba fuera al propio administrador. Viene con `action: Post` (solo registra); pasarla a `Sigkill` después de unas semanas sin falsos positivos. El FIM de Wazuh y `dpkg` también leen el fichero.
 
 ### Verificación rápida
 
@@ -395,6 +395,10 @@ Este repositorio es documentación de un **laboratorio académico**. Antes de re
 - **[Detection-lab](https://github.com/BlueShield-Ch4rl13/Detection-lab)** — catálogo de detecciones en Sigma (detection-as-code), validación automática, conversión a Wazuh/Splunk/Elastic y emulación de adversario con Atomic Red Team sobre esta misma infraestructura, con medición de cobertura MITRE ATT&CK.
 
 ---
+
+## Cómo está hecho
+
+El código de este proyecto está escrito con ayuda de IA (Claude); desde octubre de 2026 los commits lo indican con `Co-Authored-By`. Las decisiones de diseño y su validación son responsabilidad mía.
 
 ## Autor
 

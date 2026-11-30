@@ -32,7 +32,7 @@ services:
       - tetragon
       - --export-filename=/var/log/tetragon/tetragon.log
     restart: unless-stopped
-    # Política clave: bloqueo-acceso-shadow (SIGKILL al leer /etc/shadow)
+    # Política clave: bloqueo-acceso-shadow (en modo alerta; SIGKILL cuando esté afinada)
 
   # ── Falco / PatchGuard (sistema · syscalls) ───────────────
   falco:
