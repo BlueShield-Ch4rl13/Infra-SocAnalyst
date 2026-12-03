@@ -115,6 +115,7 @@ El tráfico de seguridad **nunca** atraviesa la DMZ ni la red del atacante: la t
 - **NAT:** outbound NAT para Endpoints (y opcionalmente Atacante) hacia WAN.
 - **Anti-spoofing:** mantener el bloqueo de redes privadas/bogon solo en la interfaz WAN, no en las internas.
 - **Visibilidad de Suricata:** configurar *port mirroring* / SPAN en el switch virtual si se quiere inspeccionar tráfico entre varios hosts de la misma VLAN.
+- **Versiones fuera de este repositorio:** el manager de Wazuh en 4.14.9 o posterior (CVE-2026-112334 en `wazuh-execd` y CVE-2026-112338, SSRF en el módulo de GitHub) y pfSense CE con el parche de CVE-2026-92182 (RCE por XMLRPC con una cuenta válida), con la interfaz web y XMLRPC solo desde la VLAN 99.
 
 > **Nota de implementación:** el pipeline *end-to-end* se validó funcionalmente sobre un **único segmento plano** de laboratorio. El diseño segmentado en VLANs aquí descrito es la **arquitectura de referencia**. La migración consiste en (1) hacer `vmbr0` VLAN-aware, (2) etiquetar cada VM con su VLAN, (3) desplegar pfSense con una subinterfaz por VLAN y (4) aplicar la matriz de reglas.
 
@@ -126,7 +127,7 @@ El tráfico de seguridad **nunca** atraviesa la DMZ ni la red del atacante: la t
 |---|---|
 | **Proxmox VE** | Hipervisor — virtualización del laboratorio |
 | **pfSense** | Firewall / router inter-VLAN / NAT |
-| **Wazuh 4.x** | SIEM / XDR / EDR — correlación y gestión de alertas |
+| **Wazuh 4.x** (4.14.9 o posterior) | SIEM / XDR / EDR — correlación y gestión de alertas |
 | **Tetragon (Cilium)** | eBPF — observabilidad y bloqueo a nivel de kernel |
 | **Falco / PatchGuard** | Detección de anomalías a nivel de sistema (syscalls) |
 | **Suricata** | IDS / NIDS — análisis de tráfico de red |
@@ -251,9 +252,10 @@ Los puertos se publican en `SOC_BIND` (`compose/.env`), que debe ser la IP del h
 **MISP**
 - La imagen regenera `php.ini` en cada arranque; las ediciones manuales **no persisten**. Configurar vía variables de entorno.
 - Necesita MariaDB y Redis (`misp-db`, `misp-redis`), con sus contraseñas en `.env`.
+- `MISP_VERSION` en `.env` manda sobre el valor por defecto del compose: un `.env` copiado antes de diciembre de 2026 sigue en `v2.5.50`, afectada por CVE-2026-135249 (DoS sin autenticar). Cámbiala a `v2.5.53`.
 
 **TheHive y Cortex**
-- TheHive 5 guarda los datos en Cassandra y el índice en Elasticsearch (7.17.29); Cortex usa Elasticsearch (`--es-uri`). La clave de API de Cortex (`CORTEX_API_KEY`) se crea en la interfaz de Cortex y se pasa a TheHive.
+- TheHive 5 guarda los datos en Cassandra y el índice en Elasticsearch (7.17.29, la última de una rama que ya no recibe versiones: sus puertos no se publican); Cortex usa Elasticsearch (`--es-uri`). La clave de API de Cortex (`CORTEX_API_KEY`) se crea en la interfaz de Cortex y se pasa a TheHive.
 - La carpeta de trabajos de Cortex (`CORTEX_JOBS_DIR`, por defecto `/opt/cortex/jobs`) se crea antes del primer arranque con `sudo install -d -m 700 /opt/cortex/jobs`. Antes estaba en `/tmp`, donde cualquier usuario del host podía crearla antes que Docker.
 
 **Integración Wazuh → Shuffle (TLS)**

@@ -36,7 +36,7 @@ services:
 
   # ── Falco / PatchGuard (sistema · syscalls) ───────────────
   falco:
-    image: falcosecurity/falco:0.45.1
+    image: falcosecurity/falco:0.45.2
     container_name: patchguard
     privileged: true
     pid: host
@@ -55,7 +55,10 @@ services:
 
   # ── Suricata (NIDS · red) ─────────────────────────────────
   suricata:
-    image: jasonish/suricata:8.0.7
+    # 8.0.8 (29-oct): una veintena de arreglos de seguridad, casi
+    # todos evasiones de detección (TCP, NFS, DoH2, filename* en
+    # MIME) y agotamiento de memoria. Aviso CERT-FR del 30-oct.
+    image: jasonish/suricata:8.0.8
     container_name: suricata
     network_mode: host
     cap_add:
